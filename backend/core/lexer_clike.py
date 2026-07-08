@@ -1,0 +1,274 @@
+# ══════════════════════════════════════════════════════════════
+# core/lexer_clike.py
+# CAMBIOS v2 respecto a v1:
+#   - Cada token "control" ahora incluye "nivel_anidamiento"
+#   - Se cuentan líneas efectivas (no vacías, no comentarios)
+#   - Se detecta presencia de llamada recursiva (nombre del método)
+#   - Se retorna metadata extra del archivo para CCE
+# ══════════════════════════════════════════════════════════════
+
+KEYWORDS_CONTROL = {
+    "java":       {"if", "for", "while", "catch", "case"},
+    "javascript": {"if", "for", "while", "catch", "case"},
+    "typescript": {"if", "for", "while", "catch", "case"},
+    "c":          {"if", "for", "while", "case"},
+    "cpp":        {"if", "for", "while", "catch", "case"},
+    "csharp":     {"if", "for", "foreach", "while", "catch", "case"},
+    "go":         {"if", "for", "case", "select"},
+    "php":        {"if", "for", "foreach", "while", "catch", "case"},
+    "kotlin":     {"if", "for", "while", "catch", "when"},
+    "swift":      {"if", "for", "while", "catch", "case", "guard"},
+}
+
+# Palabras que abren bloque pero NO son instrucciones de control
+KEYWORDS_BLOQUE = {"else", "try", "finally", "do"}
+
+CODIGO         = "CODIGO"
+STRING_DOBLE   = "STRING_DOBLE"
+STRING_SIMPLE  = "STRING_SIMPLE"
+COMENTARIO_LN  = "COMENTARIO_LN"
+COMENTARIO_BLQ = "COMENTARIO_BLQ"
+
+
+def tokenizar(contenido: str, lenguaje: str) -> list:
+    """
+    Recorre el contenido carácter a carácter con máquina de 5 estados.
+
+    NUEVO en v2: cada token incluye "nivel_anidamiento" — el nivel de
+    llaves abiertas en el momento en que se encontró esa instrucción.
+    Esto permite calcular penalizaciones por anidamiento en CCE.
+
+    Retorna lista de tokens + metadata:
+    [
+      {"tipo": "control",    "valor": "if",  "linea": 12, "nivel": 2},
+      {"tipo": "paren_open", "valor": "metodo", "linea": 10, "nivel": 0},
+      {"tipo": "brace_open", "valor": "{",   "linea": 10, "nivel": 0},
+      {"tipo": "brace_close","valor": "}",   "linea": 20, "nivel": 0},
+      {"tipo": "linea_efectiva", "valor": 1, "linea": N}, ← NUEVO
+    ]
+    """
+    keywords  = KEYWORDS_CONTROL.get(lenguaje, set())
+    tokens    = []
+    estado    = CODIGO
+    linea     = 1
+    i         = 0
+    n         = len(contenido)
+    buffer    = ""
+
+    # Nivel de anidamiento de llaves actual
+    nivel_llave = 0
+
+    # Tracking de líneas efectivas
+    linea_tiene_codigo = False   # ¿la línea actual tiene código real?
+
+    while i < n:
+        c = contenido[i]
+
+        # Contador de líneas
+        if c == "\n":
+            linea += 1
+            # Si la línea tenía código real, la contamos como efectiva
+            if linea_tiene_codigo and estado == CODIGO:
+                tokens.append({
+                    "tipo":  "linea_efectiva",
+                    "valor": 1,
+                    "linea": linea - 1
+                })
+            linea_tiene_codigo = False
+            if estado == COMENTARIO_LN:
+                estado = CODIGO
+            i += 1
+            continue
+
+        # ══════════════════════════════════════════════════════
+        # ESTADO: CODIGO
+        # ══════════════════════════════════════════════════════
+        if estado == CODIGO:
+
+            # Marcar que esta línea tiene código
+            if c not in (" ", "\t", "\r"):
+                linea_tiene_codigo = True
+
+            # Entrada a comentario bloque /*
+            if c == "/" and i + 1 < n and contenido[i+1] == "*":
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                estado = COMENTARIO_BLQ
+                i += 2
+                continue
+
+            # Entrada a comentario línea //
+            if c == "/" and i + 1 < n and contenido[i+1] == "/":
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                estado = COMENTARIO_LN
+                i += 2
+                continue
+
+            # Entrada a string doble
+            if c == '"':
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                estado = STRING_DOBLE
+                i += 1
+                continue
+
+            # Entrada a string simple
+            if c == "'":
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                estado = STRING_SIMPLE
+                i += 1
+                continue
+
+            # Llave abre — incrementa nivel
+            if c == "{":
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                tokens.append({
+                    "tipo":  "brace_open",
+                    "valor": "{",
+                    "linea": linea,
+                    "nivel": nivel_llave
+                })
+                nivel_llave += 1
+                i += 1
+                continue
+
+            # Llave cierra — decrementa nivel
+            if c == "}":
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                nivel_llave = max(0, nivel_llave - 1)
+                tokens.append({
+                    "tipo":  "brace_close",
+                    "valor": "}",
+                    "linea": linea,
+                    "nivel": nivel_llave
+                })
+                i += 1
+                continue
+
+            # Paréntesis abre — nombre antes del ( es candidato a método
+            if c == "(":
+                nombre = buffer.strip()
+                tokens.append({
+                    "tipo":  "paren_open",
+                    "valor": nombre,
+                    "linea": linea,
+                    "nivel": nivel_llave
+                })
+                buffer = ""
+                i += 1
+                continue
+
+            # Paréntesis cierra ← NUEVO, necesario para contar parámetros
+            if c == ")":
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                tokens.append({
+                    "tipo":  "paren_close",
+                    "valor": ")",
+                    "linea": linea,
+                    "nivel": nivel_llave
+                })
+                i += 1
+                continue
+
+            # Coma ← NUEVO, necesario para contar parámetros
+            if c == ",":
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                tokens.append({
+                    "tipo":  "comma",
+                    "valor": ",",
+                    "linea": linea,
+                    "nivel": nivel_llave
+                })
+                i += 1
+                continue
+
+            # Caracteres alfanuméricos → acumular en buffer
+            if c.isalnum() or c == "_":
+                buffer += c
+                i += 1
+                continue
+
+            # Cualquier otro carácter → vaciar buffer
+            if buffer:
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+            i += 1
+            continue
+
+        # ══════════════════════════════════════════════════════
+        # ESTADO: STRING_DOBLE
+        # ══════════════════════════════════════════════════════
+        elif estado == STRING_DOBLE:
+            if c == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if c == '"':
+                estado = CODIGO
+            i += 1
+            continue
+
+        # ══════════════════════════════════════════════════════
+        # ESTADO: STRING_SIMPLE
+        # ══════════════════════════════════════════════════════
+        elif estado == STRING_SIMPLE:
+            if c == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if c == "'":
+                estado = CODIGO
+            i += 1
+            continue
+
+        # ══════════════════════════════════════════════════════
+        # ESTADO: COMENTARIO_LN
+        # ══════════════════════════════════════════════════════
+        elif estado == COMENTARIO_LN:
+            i += 1
+            continue
+
+        # ══════════════════════════════════════════════════════
+        # ESTADO: COMENTARIO_BLQ
+        # ══════════════════════════════════════════════════════
+        elif estado == COMENTARIO_BLQ:
+            if c == "*" and i + 1 < n and contenido[i+1] == "/":
+                estado = CODIGO
+                i += 2
+                continue
+            i += 1
+            continue
+
+    # Última línea sin \n al final
+    if buffer:
+        _flush(buffer, keywords, tokens, linea, nivel_llave)
+    if linea_tiene_codigo and estado == CODIGO:
+        tokens.append({"tipo": "linea_efectiva", "valor": 1, "linea": linea})
+
+    return tokens
+
+
+def _flush(buffer: str, keywords: set, tokens: list,
+           linea: int, nivel: int):
+    """Evalúa el buffer y genera el token correspondiente."""
+    palabra = buffer.strip()
+    if not palabra:
+        return
+    if palabra in keywords:
+        tokens.append({
+            "tipo":  "control",
+            "valor": palabra,
+            "linea": linea,
+            "nivel": nivel    # ← nivel de anidamiento al momento de encontrarlo
+        })
+    else:
+        tokens.append({
+            "tipo":  "identifier",
+            "valor": palabra,
+            "linea": linea,
+            "nivel": nivel
+        })

@@ -1,0 +1,232 @@
+/* ══════════════════════════════════════════════════════════════
+   frontend/css/style.css
+   Estilos del CC Auditor Web — paleta consistente con la GUI Tkinter
+   ══════════════════════════════════════════════════════════════ */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    background-color: #F5F5F5;
+    color: #222222;
+    line-height: 1.5;
+}
+
+/* ── Header ─────────────────────────────────────────────── */
+.header {
+    background-color: #2E4057;
+    color: #FFFFFF;
+    padding: 20px 16px;
+    text-align: center;
+}
+
+.header h1 {
+    font-size: 22px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+}
+
+.subheader {
+    font-size: 13px;
+    color: #B0BEC5;
+    margin-top: 6px;
+}
+
+/* ── Contenedor principal ──────────────────────────────────── */
+.contenedor {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 20px 16px 40px 16px;
+}
+
+/* ── Paneles ────────────────────────────────────────────────── */
+.panel {
+    background-color: #FFFFFF;
+    border: 1px solid #DDDDDD;
+    border-radius: 4px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+}
+
+.panel h2 {
+    font-size: 16px;
+    color: #2E4057;
+    margin-bottom: 14px;
+}
+
+/* ── Selección de archivos ─────────────────────────────────── */
+.opcion {
+    margin-bottom: 10px;
+}
+
+.opcion label {
+    display: block;
+    font-weight: bold;
+    color: #2E4057;
+    font-size: 14px;
+    margin-bottom: 6px;
+}
+
+.fila-input {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.campo-nombre {
+    flex: 1;
+    background-color: #FFFFFF;
+    border: 1px solid #CCCCCC;
+    border-radius: 3px;
+    padding: 8px 10px;
+    font-size: 13px;
+    color: #777777;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.campo-nombre.activo {
+    color: #2E7D32;
+}
+
+.separador-fino {
+    border: none;
+    border-top: 1px solid #CCCCCC;
+    margin: 14px 0;
+}
+
+/* ── Botones ────────────────────────────────────────────────── */
+.boton-secundario {
+    background-color: #2E4057;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 3px;
+    padding: 8px 16px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s;
+}
+
+.boton-secundario:hover {
+    background-color: #1A2A3A;
+}
+
+.zona-boton {
+    text-align: center;
+    margin: 20px 0;
+}
+
+.boton-principal {
+    background-color: #2E4057;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 4px;
+    padding: 12px 40px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.boton-principal:hover {
+    background-color: #1A2A3A;
+}
+
+.boton-principal:disabled {
+    background-color: #9AA5B1;
+    cursor: not-allowed;
+}
+
+/* ── Barra de progreso ──────────────────────────────────────── */
+.barra-progreso {
+    width: 300px;
+    height: 6px;
+    background-color: #E0E0E0;
+    border-radius: 3px;
+    margin: 12px auto 0 auto;
+    overflow: hidden;
+}
+
+.barra-progreso.oculto {
+    display: none;
+}
+
+.barra-progreso-interna {
+    width: 40%;
+    height: 100%;
+    background-color: #2E4057;
+    border-radius: 3px;
+    animation: deslizar 1.2s ease-in-out infinite;
+}
+
+@keyframes deslizar {
+    0%   { margin-left: -40%; }
+    100% { margin-left: 100%; }
+}
+
+/* ── Área de resultados ─────────────────────────────────────── */
+.area-resultados {
+    background-color: #FFFFFF;
+    border: 1px solid #DDDDDD;
+    border-radius: 3px;
+    padding: 14px;
+    font-family: "Courier New", monospace;
+    font-size: 13px;
+    max-height: 480px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+}
+
+.placeholder {
+    color: #999999;
+    font-family: Arial, sans-serif;
+    font-style: italic;
+}
+
+.linea-separador { color: #AAAAAA; }
+.linea-titulo    { font-weight: bold; color: #2E4057; }
+.linea-subtitulo { font-weight: bold; }
+.linea-operacion { color: #555555; font-size: 12px; }
+.linea-cce       { color: #1565C0; font-weight: bold; }
+
+.riesgo-verde    { color: #2E7D32; }
+.riesgo-amarillo { color: #F57F17; }
+.riesgo-rojo     { color: #C62828; }
+.riesgo-negro    { color: #4A148C; }
+
+/* ── Conclusión final ───────────────────────────────────────── */
+.panel-conclusion {
+    border-left: 4px solid #2E4057;
+}
+
+.texto-conclusion {
+    font-size: 14px;
+    font-weight: bold;
+    white-space: pre-line;
+    color: #777777;
+}
+
+/* ── Pie de página ──────────────────────────────────────────── */
+.pie {
+    text-align: center;
+    padding: 16px;
+    font-size: 12px;
+    color: #999999;
+}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+@media (max-width: 600px) {
+    .fila-input {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .campo-nombre {
+        white-space: normal;
+    }
+}

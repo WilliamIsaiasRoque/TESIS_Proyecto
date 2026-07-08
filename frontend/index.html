@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cálculo de Complejidad Ciclomática — UNSA</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- ── Header ─────────────────────────────────────── -->
+    <header class="header">
+        <h1>CÁLCULO DE COMPLEJIDAD CICLOMÁTICA</h1>
+        <p class="subheader">
+            Universidad Nacional de San Agustín — UNSA &nbsp;|&nbsp;
+            CC (Gill-Kemerer) + CCE (Métrica Extendida) &nbsp;|&nbsp;
+            Estándar: SEI
+        </p>
+    </header>
+
+    <main class="contenedor">
+
+        <!-- ── Panel de selección de archivos ────────────── -->
+        <section class="panel">
+            <h2>Selección de archivos</h2>
+
+            <div class="opcion">
+                <label>Opción 1 — Subir archivo ZIP:</label>
+                <div class="fila-input">
+                    <span id="nombre-zip" class="campo-nombre">Ningún archivo seleccionado</span>
+                    <button id="btn-zip" class="boton-secundario">Seleccionar ZIP</button>
+                    <input type="file" id="input-zip" accept=".zip" hidden>
+                </div>
+            </div>
+
+            <hr class="separador-fino">
+
+            <div class="opcion">
+                <label>Opción 2 — Seleccionar archivos individuales:</label>
+                <div class="fila-input">
+                    <span id="nombre-archivos" class="campo-nombre">Ningún archivo seleccionado</span>
+                    <button id="btn-archivos" class="boton-secundario">Seleccionar archivos</button>
+                    <input type="file" id="input-archivos" multiple
+                           accept=".java,.py,.js,.ts,.c,.cpp,.cs,.go,.php,.kt,.swift" hidden>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── Botón procesar ─────────────────────────────── -->
+        <div class="zona-boton">
+            <button id="btn-procesar" class="boton-principal">▶ PROCESAR</button>
+            <div id="barra-progreso" class="barra-progreso oculto">
+                <div class="barra-progreso-interna"></div>
+            </div>
+        </div>
+
+        <!-- ── Panel de resultados ─────────────────────────── -->
+        <section class="panel">
+            <h2>Resultados del análisis</h2>
+            <div id="resultados" class="area-resultados">
+                <p class="placeholder">Selecciona archivos y presiona PROCESAR para ver los resultados.</p>
+            </div>
+        </section>
+
+        <!-- ── Conclusión final ────────────────────────────── -->
+        <section class="panel panel-conclusion">
+            <h2>Conclusión Final del Sistema</h2>
+            <div id="conclusion" class="texto-conclusion">
+                Procesa un proyecto para ver la conclusión.
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="pie">
+        Sistema de Auditoría Automatizada de Complejidad Ciclomática Multi-Lenguaje — Tesis UNSA
+    </footer>
+
+    <script src="js/app.js"></script>
+</body>
+</html>

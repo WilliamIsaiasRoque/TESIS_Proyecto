@@ -1,0 +1,31 @@
+# ══════════════════════════════════════════════════════════════
+# docker-compose.yml
+# Levanta backend (FastAPI) y frontend (nginx) con un solo comando:
+#
+#   docker-compose up --build
+#
+# Backend disponible en:  http://localhost:8000
+# Frontend disponible en: http://localhost:8080
+# ══════════════════════════════════════════════════════════════
+
+version: "3.9"
+
+services:
+
+  backend:
+    build:
+      context: ./backend
+    container_name: cc_auditor_backend
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: cc_auditor_frontend
+    ports:
+      - "8081:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
