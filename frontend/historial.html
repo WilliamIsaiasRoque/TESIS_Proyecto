@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Historial de análisis — UNSA</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- ── Header ─────────────────────────────────────── -->
+    <header class="header">
+        <h1>HISTORIAL DE ANÁLISIS</h1>
+        <p class="subheader">
+            Universidad Nacional de San Agustín — UNSA &nbsp;|&nbsp;
+            Auditorías registradas en base de datos &nbsp;|&nbsp;
+            PostgreSQL
+        </p>
+        <nav class="nav-header">
+            <a href="index.html" class="nav-link">Analizar</a>
+            <a href="historial.html" class="nav-link activo">Historial de análisis</a>
+        </nav>
+    </header>
+
+    <main class="contenedor">
+
+        <!-- ── Panel de historial ──────────────────────── -->
+        <section class="panel">
+            <div class="fila-encabezado">
+                <h2>Proyectos analizados</h2>
+                <button id="btn-refrescar" class="boton-secundario">↻ Refrescar</button>
+            </div>
+
+            <div id="estado-carga" class="placeholder">Cargando historial...</div>
+
+            <table id="tabla-historial" class="tabla-historial oculto">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Proyecto</th>
+                        <th>Fecha de análisis</th>
+                        <th>Archivos</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="cuerpo-historial"></tbody>
+            </table>
+        </section>
+
+    </main>
+
+    <footer class="pie">
+        Sistema de Auditoría Automatizada de Complejidad Ciclomática Multi-Lenguaje — Tesis UNSA
+    </footer>
+
+    <script src="js/historial.js"></script>
+</body>
+</html>

@@ -19,6 +19,13 @@ def auditar(ruta: str) -> dict:
     """
     Pipeline completo de auditoría CC + CCE.
 
+    Fórmula vigente (5 componentes):
+        CCE = CC_base + P_anidamiento + P_longitud + P_parametros + P_recursividad
+
+    Nota: la versión preliminar de la métrica contemplaba un sexto componente
+    (P_variables), descartado por no ser distinguible de una reasignación
+    mediante análisis léxico. El desglose refleja siempre 5 términos.
+
     Retorna dict con:
     {
         "archivos": [
@@ -31,7 +38,11 @@ def auditar(ruta: str) -> dict:
                             "nombre":           "agregarLibro",
                             "cc":               3,
                             "cce":              4.5,
-                            "desglose_cce":     "3 + 0.5 + 0 + 0.5 + 0 + 0.5 = 4.5",
+                            "desglose_cce":     "3 + 1.0 + 0 + 0.5 + 0 = 4.5",
+                            "p_anidamiento":    1.0,
+                            "p_longitud":       0,
+                            "p_parametros":     0.5,
+                            "p_recursividad":   0,
                             "clasificacion":    {"nivel":"Baja","color":"verde"},
                             "clasificacion_cce":{"nivel":"Baja","color":"verde"},
                             ...

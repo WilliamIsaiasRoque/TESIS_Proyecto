@@ -1,23 +1,48 @@
 # ══════════════════════════════════════════════════════════════
 # docker-compose.yml
-# Levanta backend (FastAPI) y frontend (nginx) con un solo comando:
+# Levanta base de datos (PostgreSQL), backend (FastAPI) y
+# frontend (nginx) con un solo comando:
 #
 #   docker-compose up --build
 #
-# Backend disponible en:  http://localhost:8000
-# Frontend disponible en: http://localhost:8080
+# Frontend disponible en: http://127.0.0.1:8081
+# Backend  disponible en: http://127.0.0.1:8000  (docs en /docs)
+# PostgreSQL expuesto en:  127.0.0.1:5432  (para DBeaver/pgAdmin)
 # ══════════════════════════════════════════════════════════════
 
 version: "3.9"
 
 services:
 
+  db:
+    image: postgres:16-alpine
+    container_name: cc_auditor_db
+    environment:
+      POSTGRES_USER: cc_user
+      POSTGRES_PASSWORD: cc_pass
+      POSTGRES_DB: cc_auditor
+    ports:
+      - "5432:5432"
+    volumes:
+      - cc_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cc_user -d cc_auditor"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
   backend:
     build:
       context: ./backend
     container_name: cc_auditor_backend
+    environment:
+      DATABASE_URL: postgresql+psycopg2://cc_user:cc_pass@db:5432/cc_auditor
     ports:
       - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
   frontend:
@@ -29,3 +54,6 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+
+volumes:
+  cc_pgdata:

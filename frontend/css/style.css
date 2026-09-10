@@ -230,3 +230,158 @@ body {
         white-space: normal;
     }
 }
+
+/* ══════════════════════════════════════════════════════════════
+   Navegación entre páginas (Analizar / Historial)
+   ══════════════════════════════════════════════════════════════ */
+.nav-header {
+    margin-top: 12px;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+}
+
+.nav-link {
+    color: #B0BEC5;
+    text-decoration: none;
+    font-size: 13px;
+    padding: 6px 14px;
+    border-radius: 3px;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.nav-link:hover {
+    background-color: #1A2A3A;
+    color: #FFFFFF;
+}
+
+.nav-link.activo {
+    background-color: #FFFFFF;
+    color: #2E4057;
+    font-weight: bold;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Historial de análisis
+   ══════════════════════════════════════════════════════════════ */
+.fila-encabezado {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    gap: 10px;
+}
+
+.fila-encabezado h2 {
+    margin-bottom: 0;
+}
+
+.oculto {
+    display: none;
+}
+
+.tabla-historial {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.tabla-historial thead th {
+    background-color: #2E4057;
+    color: #FFFFFF;
+    text-align: left;
+    padding: 10px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.tabla-historial tbody td {
+    border-bottom: 1px solid #DDDDDD;
+    padding: 10px;
+    vertical-align: middle;
+}
+
+.tabla-historial tbody tr:hover {
+    background-color: #F5F5F5;
+}
+
+.celda-id {
+    color: #777777;
+    font-family: "Courier New", monospace;
+}
+
+.celda-nombre {
+    font-weight: bold;
+    color: #2E4057;
+}
+
+.celda-centro {
+    text-align: center;
+}
+
+.celda-acciones {
+    display: flex;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.boton-tabla {
+    background-color: #2E4057;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 3px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-family: Arial, Helvetica, sans-serif;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: background-color 0.15s;
+}
+
+.boton-tabla:hover {
+    background-color: #1A2A3A;
+}
+
+.boton-eliminar {
+    background-color: #C62828;
+}
+
+.boton-eliminar:hover {
+    background-color: #8E1F1F;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Metadatos del proyecto (página de detalle)
+   ══════════════════════════════════════════════════════════════ */
+.meta-proyecto {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 8px 20px;
+    font-size: 13px;
+    color: #555555;
+}
+
+.meta-proyecto strong {
+    color: #2E4057;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Responsive — tablas e historial
+   ══════════════════════════════════════════════════════════════ */
+@media (max-width: 600px) {
+    .fila-encabezado {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .tabla-historial {
+        font-size: 12px;
+    }
+    .tabla-historial thead th,
+    .tabla-historial tbody td {
+        padding: 6px;
+    }
+    .celda-acciones {
+        flex-direction: column;
+    }
+}

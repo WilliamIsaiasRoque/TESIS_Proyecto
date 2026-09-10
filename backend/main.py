@@ -20,7 +20,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from routers import analisis
+from routers import analisis, consultas
+
+# ── Base de datos ────────────────────────────────────────────
+from db.database import Base, engine
+from db import models  # noqa: F401  (registra las tablas)
+
+# Crea las 3 tablas si no existen (para 3 tablas no hace falta Alembic)
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="CC Auditor API",
@@ -42,6 +49,7 @@ app.add_middleware(
 
 # ── Rutas de la API ──────────────────────────────────────────
 app.include_router(analisis.router, prefix="/api")
+app.include_router(consultas.router, prefix="/api")
 
 
 @app.get("/")
@@ -53,6 +61,8 @@ async def raiz():
         "endpoints": [
             "POST /api/analizar/zip",
             "POST /api/analizar/archivos",
+            "GET  /api/proyectos",
+            "GET  /api/proyectos/{id}",
             "GET  /api/salud",
             "GET  /docs (documentación interactiva Swagger)"
         ]
