@@ -7,6 +7,8 @@
 #   - Misma interfaz de salida que lexer_clike v2
 # ══════════════════════════════════════════════════════════════
 
+from core.llamadas import calificador
+
 KEYWORDS_CONTROL_PYTHON = {
     "if", "elif", "for", "while", "except", "with", "case"
 }
@@ -20,6 +22,7 @@ COMENTARIO_LN   = "COMENTARIO_LN"
 
 
 def tokenizar(contenido: str, lenguaje: str = "python") -> list:
+    contenido = contenido.replace("\r\n", "\n").replace("\r", "\n")   # saltos de línea de Windows o Mac
     tokens = []
     estado = CODIGO
     linea  = 1
@@ -30,6 +33,7 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
     inicio_linea   = True
     indent_actual  = 0
     linea_tiene_codigo = False
+    profundidad    = 0   # corchetes y llaves abiertos: las comas dentro de ellos no separan parámetros
 
     while i < n:
         c = contenido[i]
@@ -121,21 +125,14 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
             # Paréntesis abre
             if c == "(":
                 nombre = buffer.strip()
-                if nombre:
-                    tokens.append({
-                        "tipo":  "paren_open",
-                        "valor": nombre,
-                        "linea": linea,
-                        "nivel": indent_actual // 4
-                    })
-                else:
-                    # Paréntesis sin nombre antes (ej: dentro de expresión)
-                    tokens.append({
-                        "tipo":  "paren_open",
-                        "valor": "",
-                        "linea": linea,
-                        "nivel": indent_actual // 4
-                    })
+                tokens.append({
+                    "tipo":        "paren_open",
+                    "valor":       nombre,
+                    "linea":       linea,
+                    "nivel":       indent_actual // 4,
+                    "calificador": calificador(contenido, i - len(buffer)) if nombre else "",
+                    "profundidad": profundidad,
+                })
                 buffer = ""
                 i += 1
                 continue
@@ -161,8 +158,24 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
                     "tipo":  "comma",
                     "valor": ",",
                     "linea": linea,
-                    "nivel": indent_actual // 4
+                    "nivel": indent_actual // 4,
+                    "profundidad": profundidad,
                 })
+                i += 1
+                continue
+
+            # Corchetes y llaves: solo se cuentan para ignorar las comas que contienen
+            if c in "[{":
+                _flush_py(buffer, tokens, linea, indent_actual)
+                buffer = ""
+                profundidad += 1
+                i += 1
+                continue
+
+            if c in "]}":
+                _flush_py(buffer, tokens, linea, indent_actual)
+                buffer = ""
+                profundidad = max(0, profundidad - 1)
                 i += 1
                 continue
 

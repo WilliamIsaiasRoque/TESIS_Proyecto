@@ -7,6 +7,8 @@
 #   - Se retorna metadata extra del archivo para CCE
 # ══════════════════════════════════════════════════════════════
 
+from core.llamadas import calificador
+
 KEYWORDS_CONTROL = {
     "java":       {"if", "for", "while", "catch", "case"},
     "javascript": {"if", "for", "while", "catch", "case"},
@@ -47,6 +49,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
       {"tipo": "linea_efectiva", "valor": 1, "linea": N}, ← NUEVO
     ]
     """
+    contenido = contenido.replace("\r\n", "\n").replace("\r", "\n")   # saltos de línea de Windows o Mac
     keywords  = KEYWORDS_CONTROL.get(lenguaje, set())
     tokens    = []
     estado    = CODIGO
@@ -57,6 +60,10 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
 
     # Nivel de anidamiento de llaves actual
     nivel_llave = 0
+
+    # Corchetes y genéricos abiertos: las comas dentro de ellos no separan parámetros
+    corchetes = 0
+    angulos   = 0
 
     # Tracking de líneas efectivas
     linea_tiene_codigo = False   # ¿la línea actual tiene código real?
@@ -132,6 +139,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
                     "nivel": nivel_llave
                 })
                 nivel_llave += 1
+                angulos = 0
                 i += 1
                 continue
 
@@ -140,6 +148,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
                 _flush(buffer, keywords, tokens, linea, nivel_llave)
                 buffer = ""
                 nivel_llave = max(0, nivel_llave - 1)
+                angulos = 0
                 tokens.append({
                     "tipo":  "brace_close",
                     "valor": "}",
@@ -153,10 +162,12 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
             if c == "(":
                 nombre = buffer.strip()
                 tokens.append({
-                    "tipo":  "paren_open",
-                    "valor": nombre,
-                    "linea": linea,
-                    "nivel": nivel_llave
+                    "tipo":        "paren_open",
+                    "valor":       nombre,
+                    "linea":       linea,
+                    "nivel":       nivel_llave,
+                    "calificador": calificador(contenido, i - len(buffer)) if nombre else "",
+                    "profundidad": corchetes + angulos,
                 })
                 buffer = ""
                 i += 1
@@ -183,8 +194,47 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
                     "tipo":  "comma",
                     "valor": ",",
                     "linea": linea,
-                    "nivel": nivel_llave
+                    "nivel": nivel_llave,
+                    "profundidad": corchetes + angulos,
                 })
+                i += 1
+                continue
+
+            # Corchetes y genéricos (List<String, Integer>): solo se cuentan para ignorar las comas que contienen
+            if c == "[":
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                corchetes += 1
+                i += 1
+                continue
+
+            if c == "]":
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                corchetes = max(0, corchetes - 1)
+                i += 1
+                continue
+
+            # "<" pegado a un nombre y sin espacio después es un genérico, no una comparación
+            if (c == "<" and i > 0 and (contenido[i - 1].isalnum() or contenido[i - 1] == "_")
+                    and i + 1 < n and contenido[i + 1] not in " =<\t\r\n"):
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                angulos += 1
+                i += 1
+                continue
+
+            if c == ">" and angulos > 0 and not (i > 0 and contenido[i - 1] in "-="):
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                angulos -= 1
+                i += 1
+                continue
+
+            if c == ";":
+                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                buffer = ""
+                angulos = 0
                 i += 1
                 continue
 

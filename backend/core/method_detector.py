@@ -16,36 +16,56 @@ PALABRAS_RESERVADAS_CLIKE = {
 }
 
 
+# Una llamada con este calificador puede ser recursión: f(...), self.f(...), this.f(...)
+LLAMADA_PROPIA = ("", "self", "cls", "this")
+
+
 def _contar_parametros(tokens: list, idx_paren_open: int) -> int:
     """
-    Cuenta parámetros de una firma buscando desde el paren_open
-    hasta su paren_close correspondiente (respetando balance),
-    contando comas al nivel 1 (dentro de esos paréntesis) y
-    detectando si hay al menos un identificador.
+    Cuenta los parámetros de una firma, desde el paren_open hasta su paren_close.
+    Cada parámetro es un elemento entre comas, al nivel de la firma, que contiene
+    al menos un identificador. Por eso no cuentan los separadores como el `*` o el
+    `/` de Python, ni una coma final, ni las comas que están dentro de corchetes,
+    llaves o genéricos (dict[str, int], Map<K, V>).
     """
+    base    = tokens[idx_paren_open].get("profundidad", 0)
     balance = 1
-    comas = 0
-    tiene_contenido = False
+    llaves  = 0
+    total   = 0
+    hay_contenido = False
+    solo_void     = True
     j = idx_paren_open + 1
     n = len(tokens)
 
     while j < n and balance > 0:
         t = tokens[j]
-        if t["tipo"] == "paren_open":
+        tipo = t["tipo"]
+        if tipo == "paren_open":
             balance += 1
-        elif t["tipo"] == "paren_close":
+        elif tipo == "paren_close":
             balance -= 1
             if balance == 0:
                 break
-        elif t["tipo"] == "comma" and balance == 1:
-            comas += 1
-        elif t["tipo"] in ("identifier",) and balance == 1:
-            tiene_contenido = True
+        elif tipo == "brace_open":
+            llaves += 1
+        elif tipo == "brace_close":
+            llaves = max(0, llaves - 1)
+        elif balance == 1 and llaves == 0:
+            if tipo == "comma" and t.get("profundidad", 0) == base:
+                if hay_contenido:
+                    total += 1
+                hay_contenido = False
+            elif tipo == "identifier":
+                hay_contenido = True
+                if t["valor"] != "void":
+                    solo_void = False
         j += 1
 
-    if not tiene_contenido:
+    if hay_contenido:
+        total += 1
+    if total == 1 and solo_void:      # f(void): lista vacía en C
         return 0
-    return comas + 1
+    return total
 
 
 def detectar_metodos_clike(tokens: list) -> list:
@@ -64,6 +84,7 @@ def detectar_metodos_clike(tokens: list) -> list:
     nombre_pendiente = None
     linea_pendiente  = 0
     idx_paren_pendiente = None
+    nivel_base       = 0
 
     while i < n:
         tok = tokens[i]
@@ -91,6 +112,7 @@ def detectar_metodos_clike(tokens: list) -> list:
                     "es_recursivo":          False,
                     "casos_base_recursion":  0,
                 }
+                nivel_base          = tok["nivel"]  # el anidamiento se cuenta desde el cuerpo del método
                 balance_llaves      = 1
                 nombre_pendiente    = None
                 idx_paren_pendiente = None
@@ -112,7 +134,7 @@ def detectar_metodos_clike(tokens: list) -> list:
         elif tok["tipo"] == "control":
             if en_metodo and metodo_actual is not None:
                 metodo_actual["controles"].append(tok["valor"])
-                nivel = tok.get("nivel", 0)
+                nivel = tok.get("nivel", 0) - nivel_base
                 if nivel > metodo_actual["nivel_max_anidamiento"]:
                     metodo_actual["nivel_max_anidamiento"] = nivel
 
@@ -123,7 +145,7 @@ def detectar_metodos_clike(tokens: list) -> list:
 
         # ── Detectar recursividad ─────────────────────────────
         if tok["tipo"] == "paren_open" and en_metodo and metodo_actual:
-            if tok["valor"] == metodo_actual["nombre"]:
+            if tok["valor"] == metodo_actual["nombre"] and tok.get("calificador", "") in LLAMADA_PROPIA:
                 metodo_actual["es_recursivo"] = True
 
         i += 1
@@ -134,28 +156,37 @@ def detectar_metodos_clike(tokens: list) -> list:
 def detectar_metodos_python(tokens: list) -> list:
     """
     Detecta funciones Python usando indentación.
+    Una función termina en la primera línea cuya indentación no supera la de su
+    def, así el código posterior (por ejemplo el bloque `if __name__ ...`) no se
+    le atribuye. Las funciones anidadas se miden aparte: cada control, línea y
+    llamada se asigna a la función más interna que la contiene.
     Captura: controles, nivel_max_anidamiento, lineas_efectivas,
     num_parametros, es_recursivo.
     """
-    metodos  = []
-    i        = 0
-    n        = len(tokens)
+    metodos      = []
+    pila         = []      # funciones abiertas: (indentación del def, línea del def, datos)
+    indent_linea = 0
+    parentesis   = 0
+    i            = 0
+    n            = len(tokens)
 
-    en_funcion     = False
-    funcion_actual = None
-    indent_funcion = 0
-    indent_linea   = 0
+    def cerrar_hasta(indent):
+        while pila and indent <= pila[-1][0]:
+            metodos.append(pila.pop()[2])
 
     while i < n:
-        tok = tokens[i]
+        tok  = tokens[i]
+        tipo = tok["tipo"]
 
-        if tok["tipo"] == "indent":
+        if tipo == "indent":
             indent_linea = tok["valor"]
+            if parentesis == 0:        # una línea de continuación entre paréntesis no cierra funciones
+                cerrar_hasta(indent_linea)
             i += 1
             continue
 
         # ── Inicio de función ─────────────────────────────────
-        if tok["tipo"] == "def":
+        if tipo == "def":
             nombre_func = None
             linea_func  = tok["linea"]
             idx_paren   = None
@@ -167,14 +198,10 @@ def detectar_metodos_python(tokens: list) -> list:
                 idx_paren   = j
 
             if nombre_func:
+                parentesis = 0
                 num_params = _contar_parametros(tokens, idx_paren) if idx_paren is not None else 0
-
-                if en_funcion and funcion_actual:
-                    metodos.append(funcion_actual)
-
-                en_funcion     = True
-                indent_funcion = indent_linea
-                funcion_actual = {
+                cerrar_hasta(indent_linea)
+                pila.append((indent_linea, linea_func, {
                     "nombre":                nombre_func,
                     "linea":                 linea_func,
                     "controles":             [],
@@ -183,36 +210,41 @@ def detectar_metodos_python(tokens: list) -> list:
                     "num_parametros":        num_params,
                     "es_recursivo":          False,
                     "casos_base_recursion":  0,
-                }
+                }))
             i += 1
             continue
 
-        # ── Token de control ──────────────────────────────────
-        if tok["tipo"] == "control":
-            if en_funcion and funcion_actual:
-                if indent_linea > indent_funcion:
-                    funcion_actual["controles"].append(tok["valor"])
-                    nivel = tok.get("nivel", 0)
-                    if nivel > funcion_actual["nivel_max_anidamiento"]:
-                        funcion_actual["nivel_max_anidamiento"] = nivel
+        if tipo == "paren_open":
+            parentesis += 1
+        elif tipo == "paren_close":
+            parentesis = max(0, parentesis - 1)
 
-        # ── Línea efectiva ────────────────────────────────────
-        if tok["tipo"] == "linea_efectiva":
-            if en_funcion and funcion_actual:
-                if indent_linea > indent_funcion:
-                    funcion_actual["lineas_efectivas"] += 1
+        # ── Token de control ──────────────────────────────────
+        if tipo == "control" and pila:
+            ind, _, funcion = pila[-1]
+            funcion["controles"].append(tok["valor"])
+            nivel = tok.get("nivel", 0) - ind // 4
+            if nivel > funcion["nivel_max_anidamiento"]:
+                funcion["nivel_max_anidamiento"] = nivel
+
+        # ── Línea efectiva: de la función más interna cuyo cuerpo la contiene ──
+        elif tipo == "linea_efectiva":
+            for ind, _, funcion in reversed(pila):
+                if indent_linea > ind:
+                    funcion["lineas_efectivas"] += 1
+                    break
 
         # ── Detectar recursividad ─────────────────────────────
-        if tok["tipo"] == "paren_open" and en_funcion and funcion_actual:
-            if tok["valor"] == funcion_actual["nombre"]:
-                if indent_linea > indent_funcion:
-                    funcion_actual["es_recursivo"] = True
+        elif tipo == "paren_open" and pila:
+            ind, _, funcion = pila[-1]
+            if (tok["valor"] == funcion["nombre"] and indent_linea > ind
+                    and tok.get("calificador", "") in LLAMADA_PROPIA):
+                funcion["es_recursivo"] = True
 
         i += 1
 
-    if en_funcion and funcion_actual:
-        metodos.append(funcion_actual)
-
+    cerrar_hasta(-1)
+    metodos.sort(key=lambda m: m["linea"])
     return metodos
 
 
