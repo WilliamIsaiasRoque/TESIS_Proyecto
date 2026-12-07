@@ -22,6 +22,9 @@ KEYWORDS_CONTROL = {
     "swift":      {"if", "for", "while", "catch", "case", "guard"},
 }
 
+# Lenguajes con operador ?? (coalescencia nula, con cortocircuito)
+LENGUAJES_COALESCENCIA = {"javascript", "typescript", "csharp", "swift", "php"}
+
 # Palabras que abren bloque pero NO son instrucciones de control
 KEYWORDS_BLOQUE = {"else", "try", "finally", "do"}
 
@@ -253,6 +256,14 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
                 buffer = ""
                 if not es_ref:
                     tokens.append({"tipo": "logico", "valor": c + c, "linea": linea, "nivel": nivel_llave})
+                i += 2
+                continue
+
+            # Coalescencia nula ??  (cortocircuito: solo evalúa la derecha si la izquierda es nula)
+            if c == "?" and lenguaje in LENGUAJES_COALESCENCIA and i + 1 < n and contenido[i + 1] == "?":
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
+                buffer = ""
+                tokens.append({"tipo": "logico", "valor": "??", "linea": linea, "nivel": nivel_llave})
                 i += 2
                 continue
 
