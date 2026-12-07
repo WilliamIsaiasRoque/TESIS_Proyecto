@@ -263,6 +263,8 @@ def _flush_py(buffer: str, tokens: list, linea: int, indent: int):
             "linea": linea,
             "nivel": nivel
         })
+    elif palabra in ("and", "or"):
+        tokens.append({"tipo": "logico", "valor": palabra, "linea": linea, "nivel": nivel})
     elif palabra == "def":
         tokens.append({
             "tipo":  "def",

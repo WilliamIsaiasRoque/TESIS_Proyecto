@@ -6,7 +6,7 @@
 
 
 def calcular_cc_metodo(metodo: dict) -> int:
-    return len(metodo["controles"]) + 1
+    return len(metodo["controles"]) + metodo.get("logicos", 0) + 1
 
 
 def calcular_cc_archivo(metodos: list) -> dict:

@@ -98,7 +98,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
 
             # Entrada a comentario bloque /*
             if c == "/" and i + 1 < n and contenido[i+1] == "*":
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 estado = COMENTARIO_BLQ
                 i += 2
@@ -106,7 +106,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
 
             # Entrada a comentario línea //
             if c == "/" and i + 1 < n and contenido[i+1] == "/":
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 estado = COMENTARIO_LN
                 i += 2
@@ -114,7 +114,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
 
             # Entrada a string doble
             if c == '"':
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 estado = STRING_DOBLE
                 i += 1
@@ -122,7 +122,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
 
             # Entrada a string simple
             if c == "'":
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 estado = STRING_SIMPLE
                 i += 1
@@ -130,7 +130,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
 
             # Llave abre — incrementa nivel
             if c == "{":
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 tokens.append({
                     "tipo":  "brace_open",
@@ -145,7 +145,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
 
             # Llave cierra — decrementa nivel
             if c == "}":
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 nivel_llave = max(0, nivel_llave - 1)
                 angulos = 0
@@ -175,7 +175,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
 
             # Paréntesis cierra ← NUEVO, necesario para contar parámetros
             if c == ")":
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 tokens.append({
                     "tipo":  "paren_close",
@@ -188,7 +188,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
 
             # Coma ← NUEVO, necesario para contar parámetros
             if c == ",":
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 tokens.append({
                     "tipo":  "comma",
@@ -202,14 +202,14 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
 
             # Corchetes y genéricos (List<String, Integer>): solo se cuentan para ignorar las comas que contienen
             if c == "[":
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 corchetes += 1
                 i += 1
                 continue
 
             if c == "]":
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 corchetes = max(0, corchetes - 1)
                 i += 1
@@ -218,21 +218,21 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
             # "<" pegado a un nombre y sin espacio después es un genérico, no una comparación
             if (c == "<" and i > 0 and (contenido[i - 1].isalnum() or contenido[i - 1] == "_")
                     and i + 1 < n and contenido[i + 1] not in " =<\t\r\n"):
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 angulos += 1
                 i += 1
                 continue
 
             if c == ">" and angulos > 0 and not (i > 0 and contenido[i - 1] in "-="):
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 angulos -= 1
                 i += 1
                 continue
 
             if c == ";":
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
                 angulos = 0
                 i += 1
@@ -244,9 +244,21 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
                 i += 1
                 continue
 
+            # Operadores lógicos con cortocircuito: && y ||
+            if c in "&|" and i + 1 < n and contenido[i + 1] == c:
+                es_ref = (lenguaje == "cpp" and c == "&" and i > 0
+                          and (contenido[i - 1].isalnum() or contenido[i - 1] in "_>")
+                          and i + 2 < n and contenido[i + 2] in " \t")   # T&& x  (referencia rvalue)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
+                buffer = ""
+                if not es_ref:
+                    tokens.append({"tipo": "logico", "valor": c + c, "linea": linea, "nivel": nivel_llave})
+                i += 2
+                continue
+
             # Cualquier otro carácter → vaciar buffer
             if buffer:
-                _flush(buffer, keywords, tokens, linea, nivel_llave)
+                _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
                 buffer = ""
             i += 1
             continue
@@ -295,7 +307,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
 
     # Última línea sin \n al final
     if buffer:
-        _flush(buffer, keywords, tokens, linea, nivel_llave)
+        _flush(buffer, keywords, tokens, linea, nivel_llave, lenguaje == "php")
     if linea_tiene_codigo and estado == CODIGO:
         tokens.append({"tipo": "linea_efectiva", "valor": 1, "linea": linea})
 
@@ -303,12 +315,14 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
 
 
 def _flush(buffer: str, keywords: set, tokens: list,
-           linea: int, nivel: int):
+           linea: int, nivel: int, lenguaje_php: bool = False):
     """Evalúa el buffer y genera el token correspondiente."""
     palabra = buffer.strip()
     if not palabra:
         return
-    if palabra in keywords:
+    if lenguaje_php and palabra in ("and", "or"):
+        tokens.append({"tipo": "logico", "valor": palabra, "linea": linea, "nivel": nivel})
+    elif palabra in keywords:
         tokens.append({
             "tipo":  "control",
             "valor": palabra,

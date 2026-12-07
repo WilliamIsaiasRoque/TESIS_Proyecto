@@ -106,6 +106,7 @@ def detectar_metodos_clike(tokens: list) -> list:
                     "nombre":                nombre_pendiente,
                     "linea":                 linea_pendiente,
                     "controles":             [],
+                    "logicos":               0,
                     "nivel_max_anidamiento": 0,
                     "lineas_efectivas":      0,
                     "num_parametros":        num_params,
@@ -129,6 +130,11 @@ def detectar_metodos_clike(tokens: list) -> list:
                     metodos.append(metodo_actual)
                     metodo_actual = None
                     en_metodo     = False
+
+        # ── Operador lógico (&&, ||) ──────────────────────────
+        elif tok["tipo"] == "logico":
+            if en_metodo and metodo_actual is not None:
+                metodo_actual["logicos"] += 1
 
         # ── Token de control ──────────────────────────────────
         elif tok["tipo"] == "control":
@@ -205,6 +211,7 @@ def detectar_metodos_python(tokens: list) -> list:
                     "nombre":                nombre_func,
                     "linea":                 linea_func,
                     "controles":             [],
+                    "logicos":               0,
                     "nivel_max_anidamiento": 0,
                     "lineas_efectivas":      0,
                     "num_parametros":        num_params,
@@ -218,6 +225,10 @@ def detectar_metodos_python(tokens: list) -> list:
             parentesis += 1
         elif tipo == "paren_close":
             parentesis = max(0, parentesis - 1)
+
+        # ── Operador lógico (and, or) ─────────────────────────
+        if tipo == "logico" and pila:
+            pila[-1][2]["logicos"] += 1
 
         # ── Token de control ──────────────────────────────────
         if tipo == "control" and pila:
