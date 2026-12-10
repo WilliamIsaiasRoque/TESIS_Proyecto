@@ -2,7 +2,7 @@
 # analyzer/sei_classifier.py
 # CAMBIOS v2:
 #   - Mantiene clasificar() para CC clásica (rangos SEI 1-10/11-20/21-40/41+)
-#   - Agrega clasificar_cce() para CCE (rangos 1-15/16-30/31-50/51+)
+#   - Agrega clasificar_cce() para CCE (mismos rangos que la CC)
 #   - Cada método ahora tiene clasificacion_cc Y clasificacion_cce
 # ══════════════════════════════════════════════════════════════
 
@@ -36,23 +36,23 @@ def clasificar(cc: float) -> dict:
 
 def clasificar_cce(cce: float) -> dict:
     """
-    Clasificación CCE — rangos extendidos de la propuesta de métricas.
-    1-15: Baja | 16-30: Moderada | 31-50: Alta | 51+: Muy alta
-    Los rangos son más amplios que CC para acomodar las penalizaciones.
+    Clasificación CCE — usa los mismos cortes que la CC.
+    Hasta 10: Baja | hasta 20: Moderada | hasta 40: Alta | más de 40: Muy alta
+    Así las penalizaciones pueden mantener o subir el nivel, nunca bajarlo.
     """
-    if cce <= 15:
+    if cce <= 10:
         return {
             "nivel": "Baja", "riesgo": "Sin riesgo",
             "color": "verde",
             "descripcion": "Módulo simple, bajo acoplamiento cognitivo"
         }
-    elif cce <= 30:
+    elif cce <= 20:
         return {
             "nivel": "Moderada", "riesgo": "Riesgo moderado",
             "color": "amarillo",
             "descripcion": "Complejidad cognitiva aceptable, requiere atención"
         }
-    elif cce <= 50:
+    elif cce <= 40:
         return {
             "nivel": "Alta", "riesgo": "Alto riesgo",
             "color": "rojo",

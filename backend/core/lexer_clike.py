@@ -7,6 +7,8 @@
 #   - Se retorna metadata extra del archivo para CCE
 # ══════════════════════════════════════════════════════════════
 
+import re
+
 from core.llamadas import calificador
 
 KEYWORDS_CONTROL = {
@@ -35,6 +37,20 @@ COMENTARIO_LN  = "COMENTARIO_LN"
 COMENTARIO_BLQ = "COMENTARIO_BLQ"
 
 
+# Flecha con nombre y cuerpo entre llaves:  const f = async (a, b): T => {
+_FLECHA = re.compile(
+    r"\b(?:const|let|var)[ \t]+([A-Za-z_$][\w$]*)[ \t]*(?::[^=\n]+)?=[ \t]*(?:async[ \t]+)?"
+    r"(?:<[^<>()\n]*>[ \t]*)?(\([^()]*\)|[A-Za-z_$][\w$]*)[ \t]*(?::[^=(){}\n]+)?=>[ \t]*\{")
+# Funcion o metodo generico:  function f<T>(a) {   /   f<T extends X>(a) {
+_GENERICA = re.compile(r"(\bfunction[ \t]+[A-Za-z_$][\w$]*)[ \t]*<(?:[^<>()]|<[^<>()]*>)*>(?=[ \t]*\()")
+
+
+def _como_funcion(m):
+    params = m.group(2) if m.group(2).startswith("(") else "(" + m.group(2) + ")"
+    saltos = m.group(0).count("\n") - params.count("\n")     # no mover los numeros de linea
+    return "function " + m.group(1) + params + " " + "\n" * max(0, saltos) + "{"
+
+
 def tokenizar(contenido: str, lenguaje: str) -> list:
     """
     Recorre el contenido carácter a carácter con máquina de 5 estados.
@@ -53,6 +69,8 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
     ]
     """
     contenido = contenido.replace("\r\n", "\n").replace("\r", "\n")   # saltos de línea de Windows o Mac
+    if lenguaje in ("javascript", "typescript"):
+        contenido = _FLECHA.sub(_como_funcion, _GENERICA.sub(r"\1", contenido))
     keywords  = KEYWORDS_CONTROL.get(lenguaje, set())
     tokens    = []
     estado    = CODIGO
@@ -78,7 +96,7 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
         if c == "\n":
             linea += 1
             # Si la línea tenía código real, la contamos como efectiva
-            if linea_tiene_codigo and estado == CODIGO:
+            if linea_tiene_codigo and estado in (CODIGO, COMENTARIO_LN, COMENTARIO_BLQ):
                 tokens.append({
                     "tipo":  "linea_efectiva",
                     "valor": 1,
@@ -96,7 +114,8 @@ def tokenizar(contenido: str, lenguaje: str) -> list:
         if estado == CODIGO:
 
             # Marcar que esta línea tiene código
-            if c not in (" ", "\t", "\r"):
+            abre_comentario = c == "/" and i + 1 < n and contenido[i+1] in "/*"
+            if c not in (" ", "\t", "\r") and not abre_comentario:
                 linea_tiene_codigo = True
 
             # Entrada a comentario bloque /*

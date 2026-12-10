@@ -33,6 +33,9 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
     inicio_linea   = True
     indent_actual  = 0
     linea_tiene_codigo = False
+    parentesis     = 0   # parentesis abiertos
+    indent_sentencia = 0 # indentacion de la linea donde empezo la sentencia
+    continua       = False
     profundidad    = 0   # corchetes y llaves abiertos: las comas dentro de ellos no separan parámetros
 
     while i < n:
@@ -41,10 +44,11 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
         if c == "\n":
             linea += 1
             if buffer and estado == CODIGO:
-                _flush_py(buffer, tokens, linea - 1, indent_actual)
+                _flush_py(buffer, tokens, linea - 1, indent_sentencia if continua else indent_actual)
                 buffer = ""
+            continua = (parentesis + profundidad > 0) or (estado == CODIGO and i > 0 and contenido[i-1] == "\\")
             # Contar línea efectiva
-            if linea_tiene_codigo and estado == CODIGO:
+            if linea_tiene_codigo and estado in (CODIGO, COMENTARIO_LN):
                 tokens.append({
                     "tipo":  "linea_efectiva",
                     "valor": 1,
@@ -78,13 +82,15 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
                             "linea": linea
                         })
                     inicio_linea = False
+                    if not continua and c != "#":
+                        indent_sentencia = indent_actual
 
-            if c not in (" ", "\t", "\r"):
+            if c not in (" ", "\t", "\r", "#"):
                 linea_tiene_codigo = True
 
             # Comentario #
             if c == "#":
-                _flush_py(buffer, tokens, linea, indent_actual)
+                _flush_py(buffer, tokens, linea, indent_sentencia if continua else indent_actual)
                 buffer = ""
                 estado = COMENTARIO_LN
                 i += 1
@@ -92,7 +98,7 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
 
             # String triple doble """
             if c == '"' and contenido[i:i+3] == '"""':
-                _flush_py(buffer, tokens, linea, indent_actual)
+                _flush_py(buffer, tokens, linea, indent_sentencia if continua else indent_actual)
                 buffer = ""
                 estado = STRING_TRIPLE_D
                 i += 3
@@ -100,7 +106,7 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
 
             # String triple simple '''
             if c == "'" and contenido[i:i+3] == "'''":
-                _flush_py(buffer, tokens, linea, indent_actual)
+                _flush_py(buffer, tokens, linea, indent_sentencia if continua else indent_actual)
                 buffer = ""
                 estado = STRING_TRIPLE_S
                 i += 3
@@ -108,7 +114,7 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
 
             # String doble simple
             if c == '"':
-                _flush_py(buffer, tokens, linea, indent_actual)
+                _flush_py(buffer, tokens, linea, indent_sentencia if continua else indent_actual)
                 buffer = ""
                 estado = STRING_DOBLE
                 i += 1
@@ -116,7 +122,7 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
 
             # String simple
             if c == "'":
-                _flush_py(buffer, tokens, linea, indent_actual)
+                _flush_py(buffer, tokens, linea, indent_sentencia if continua else indent_actual)
                 buffer = ""
                 estado = STRING_SIMPLE
                 i += 1
@@ -124,6 +130,7 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
 
             # Paréntesis abre
             if c == "(":
+                parentesis += 1
                 nombre = buffer.strip()
                 tokens.append({
                     "tipo":        "paren_open",
@@ -139,7 +146,8 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
 
             # Paréntesis cierra ← NUEVO, necesario para contar parámetros
             if c == ")":
-                _flush_py(buffer, tokens, linea, indent_actual)
+                parentesis = max(0, parentesis - 1)
+                _flush_py(buffer, tokens, linea, indent_sentencia if continua else indent_actual)
                 buffer = ""
                 tokens.append({
                     "tipo":  "paren_close",
@@ -152,7 +160,7 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
 
             # Coma ← NUEVO, necesario para contar parámetros
             if c == ",":
-                _flush_py(buffer, tokens, linea, indent_actual)
+                _flush_py(buffer, tokens, linea, indent_sentencia if continua else indent_actual)
                 buffer = ""
                 tokens.append({
                     "tipo":  "comma",
@@ -166,14 +174,14 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
 
             # Corchetes y llaves: solo se cuentan para ignorar las comas que contienen
             if c in "[{":
-                _flush_py(buffer, tokens, linea, indent_actual)
+                _flush_py(buffer, tokens, linea, indent_sentencia if continua else indent_actual)
                 buffer = ""
                 profundidad += 1
                 i += 1
                 continue
 
             if c in "]}":
-                _flush_py(buffer, tokens, linea, indent_actual)
+                _flush_py(buffer, tokens, linea, indent_sentencia if continua else indent_actual)
                 buffer = ""
                 profundidad = max(0, profundidad - 1)
                 i += 1
@@ -181,7 +189,7 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
 
             # Dos puntos : → fin de cabecera de bloque
             if c == ":":
-                _flush_py(buffer, tokens, linea, indent_actual)
+                _flush_py(buffer, tokens, linea, indent_sentencia if continua else indent_actual)
                 buffer = ""
                 tokens.append({
                     "tipo":  "colon",
@@ -198,7 +206,7 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
                 continue
 
             if buffer:
-                _flush_py(buffer, tokens, linea, indent_actual)
+                _flush_py(buffer, tokens, linea, indent_sentencia if continua else indent_actual)
                 buffer = ""
             i += 1
             continue
@@ -242,7 +250,7 @@ def tokenizar(contenido: str, lenguaje: str = "python") -> list:
             continue
 
     if buffer and estado == CODIGO:
-        _flush_py(buffer, tokens, linea, indent_actual)
+        _flush_py(buffer, tokens, linea, indent_sentencia if continua else indent_actual)
     if linea_tiene_codigo and estado == CODIGO:
         tokens.append({"tipo": "linea_efectiva", "valor": 1, "linea": linea})
 
